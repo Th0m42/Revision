@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101522"><link rel="manifest" href="manifest.json">
+<title>Orbit</title>
+<style>
+:root{color-scheme:dark;--bg:#101522;--panel:#191f2e;--line:#30394b;--text:#f4f6fa;--muted:#9aa5b7;--accent:#a99aff;--green:#82d8b2;--red:#ffad9e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
+header,main{max-width:720px;margin:auto;padding-left:18px;padding-right:18px}header{padding-top:23px;padding-bottom:15px;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:12px;letter-spacing:.18em;font-weight:800;color:var(--accent)}.muted,small{color:var(--muted)}
+main{padding-bottom:50px}.intro{margin:10px 0 22px}.intro h1{font-size:30px;line-height:1.12;margin:0 0 7px}.intro p{margin:0;color:var(--muted)}
+nav{display:flex;gap:8px;margin:18px 0}.tab,button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:9px 13px;cursor:pointer}.tab.active,.primary{background:var(--accent);color:#17152a;border-color:var(--accent);font-weight:700}
+.panel{display:none}.panel.active{display:block}.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 12px}.head h2{font-size:19px;margin:0}.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;margin:10px 0}
+.progress{height:6px;border-radius:10px;background:#293246;overflow:hidden;margin:11px 0}.progress span{height:100%;display:block;background:var(--green);width:0}
+.task{display:flex;gap:11px;padding:13px 0;border-bottom:1px solid var(--line);align-items:flex-start}.task:last-child{border:0;padding-bottom:0}.task:first-child{padding-top:0}
+input[type=checkbox]{width:19px;height:19px;accent-color:var(--green);margin:2px 0 0;flex:none}.task strong{display:block;font-size:14px}.task small{display:block;margin-top:3px}.task.done strong{text-decoration:line-through;color:var(--muted)}
+.pill{font-size:11px;color:var(--muted);margin-left:5px}.priority{font-size:11px;color:var(--accent);margin-left:6px}
+.monthbar{display:flex;align-items:center;justify-content:space-between;margin:14px 0}.monthbar strong{font-size:16px}.monthbar button{padding:7px 11px}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.weekday{text-align:center;color:var(--muted);font-size:11px;padding:6px 0}.day{position:relative;min-height:42px;border:1px solid transparent;border-radius:10px;background:transparent;padding:7px 0;text-align:center;color:var(--text);font-size:13px}.day.dim{color:#586276}.day.today{border-color:var(--accent)}.day.selected{background:var(--accent);color:#17152a;font-weight:800}.dot{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--green);bottom:4px;left:calc(50% - 2px)}.day.selected .dot{background:#17152a}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.field{display:grid;gap:5px;margin:8px 0}.field.full{grid-column:1/-1}.field label{font-size:12px;color:var(--muted)}input[type=text],input[type=date],input[type=time],select{width:100%;background:#111827;border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--text);font:inherit}
+.event{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.event:last-child{border:0;padding-bottom:0}.event strong{font-size:14px}.event small{display:block;margin-top:2px}.delete{padding:5px 8px;color:var(--muted);font-size:12px}
+.empty,.hint{color:var(--muted);font-size:13px}.hint{line-height:1.5}.notification{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.notification button{white-space:nowrap}
+@media(max-width:430px){.day{min-height:38px}.intro h1{font-size:27px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+</style></head><body>
+<header><div><div class="logo">ORBIT</div><div class="muted" id="todayLabel"></div></div><div class="muted">Organisation</div></header>
+<main><div class="intro"><h1>Avance un peu chaque jour.</h1><p>Une routine qui s’adapte à tes prochains contrôles.</p></div>
+<nav><button class="tab active" data-tab="routine">Routine</button><button class="tab" data-tab="calendar">Calendrier</button></nav>
+<section id="routine" class="panel active">
+ <div class="head"><h2>Ta routine du jour</h2><span class="muted" id="duration">≈ 1 h</span></div>
+ <div class="card"><div style="display:flex;justify-content:space-between"><strong id="count">0 / 0</strong><span class="muted" id="pct">0 %</span></div><div class="progress"><span id="bar"></span></div><div id="tasks"></div></div>
+ <div class="card notification"><div><strong>Rappel quotidien</strong><div class="hint" id="notifStatus">Autorise les notifications et choisis une heure.</div></div><div style="display:flex;gap:7px"><input aria-label="Heure du rappel" id="notifTime" type="time" value="18:00" style="width:105px"><button class="primary" id="enableNotif">Activer</button></div></div>
+ <p class="hint">Les révisions des contrôles sont intégrées directement à ta routine. Plus la date approche, plus la matière devient prioritaire.</p>
+</section>
+<section id="calendar" class="panel">
+ <div class="head"><h2>Calendrier</h2><span class="muted">Contrôles & devoirs</span></div>
+ <div class="card"><div class="monthbar"><button id="prev">‹</button><strong id="monthName"></strong><button id="next">›</button></div><div class="calendar" id="calendarGrid"></div></div>
+ <div class="head"><h2 id="selectedTitle">Échéances</h2><span class="muted" id="selectedDate"></span></div>
+ <div class="card"><div id="selectedEvents"></div></div>
+ <div class="card"><strong>Ajouter</strong><div class="formgrid">
+ <div class="field full"><label for="eventName">Matière / échéance</label><input id="eventName" type="text" placeholder="Ex. Contrôle de SQL"></div>
+ <div class="field"><label for="eventType">Type</label><select id="eventType"><option>Contrôle</option><option>Devoir</option><option>Projet</option></select></div>
+ <div class="field"><label for="eventDate">Date</label><input id="eventDate" type="date"></div></div><button class="primary" id="addEvent">Ajouter au calendrier</button></div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id), now=new Date();
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse=s=>new Date(s+'T12:00:00'),today=iso(now);
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>parse(s).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+let events=read('orbit-events-v5',[]),selected=today,view=new Date(now.getFullYear(),now.getMonth(),1),checks=read('orbit-checks-v5-'+today,[]);
+$('todayLabel').textContent=now.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+function daysTo(date){return Math.round((parse(date)-parse(today))/86400000)}
+function buildTasks(){
+ let tasks=[
+ {id:'organiser',name:'Organiser les cours du jour',mins:8,desc:'Récupère les supports, classe les fichiers et note les échéances.'},
+ {id:'comprendre',name:'Comprendre le cours',mins:15,desc:'Relis activement et complète uniquement ce qui manque.'}
+ ];
+ let upcoming=events.filter(e=>e.type==='Contrôle'&&daysTo(e.date)>=0).sort((a,b)=>a.date.localeCompare(b.date));
+ let candidates=[];
+ upcoming.forEach(e=>{
+  let d=daysTo(e.date), offsets=[14,7,3,1,0];
+  let due=offsets.some(o=>d===o);
+  // A short daily recall is included in the final 7 days; spaced checkpoints intensify near the test.
+  if(due || d<=7){
+   let phase=d>7?'Revoir le chapitre et repérer les zones floues':d>3?'Rappel actif : restituer le cours sans support':d>1?'Exercices ciblés et correction des erreurs':d===1?'Refaire les exercices difficiles, sans aide':'Rappel léger des méthodes et définitions';
+   let mins=d>7?10:d>3?15:d>1?20:12;
+   candidates.push({id:'control-'+e.id,name:e.name+' — '+phase,mins,desc:d===0?'Contrôle aujourd’hui : reste léger, relis les points clés.':`Contrôle dans ${d} jour${d>1?'s':''} · ${phase}.`,priority:d<=3?0:d<=7?1:2,due});
+  }
+ });
+ candidates.sort((a,b)=>a.priority-b.priority);
+ let chosen=candidates.slice(0,2);
+ if(!chosen.length)tasks.push({id:'memoire',name:'Mémoriser sans regarder',mins:12,desc:'Ferme le cours et restitue les notions importantes.'});
+ else tasks.push(...chosen);
+ tasks.push({id:'pratique',name:'Faire un exercice',mins:20,desc:'Code, SQL ou exercice du jour. Corrige tes erreurs et recommence sans aide.'});
+ tasks.push({id:'demain',name:'Préparer demain',mins:5,desc:'Vérifie les devoirs et prépare tes affaires.'});
+ return tasks;
+}
+function renderTasks(){
+ let tasks=buildTasks();checks=checks.filter(x=>tasks.some(t=>t.id===x));save('orbit-checks-v5-'+today,checks);
+ $('tasks').innerHTML=tasks.map(t=>`<label class="task ${checks.includes(t.id)?'done':''}"><input type="checkbox" data-id="${esc(t.id)}" ${checks.includes(t.id)?'checked':''}><span><strong>${esc(t.name)} <span class="pill">${t.mins} min</span>${t.priority===0?'<span class="priority">Prioritaire</span>':''}</strong><small>${esc(t.desc)}</small></span></label>`).join('');
+ $('tasks').querySelectorAll('[data-id]').forEach(c=>c.onchange=()=>{let id=c.dataset.id;checks=c.checked?[...checks,id]:checks.filter(x=>x!==id);save('orbit-checks-v5-'+today,checks);renderTasks()});
+ let total=tasks.reduce((a,t)=>a+t.mins,0),p=Math.round(checks.length/tasks.length*100);$('count').textContent=`${checks.length} / ${tasks.length}`;$('pct').textContent=p+' %';$('bar').style.width=p+'%';$('duration') .textContent='≈ '+total+' min';
+}
+function renderCalendar(){
+ $('monthName').textContent=view.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+ let first=new Date(view.getFullYear(),view.getMonth(),1),offset=(first.getDay()+6)%7,start=new Date(first);start.setDate(1-offset);
+ let out=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(x=>`<div class="weekday">${x}</div>`).join('');
+ for(let i=0;i<42;i++){let d=new Date(start);d.setDate(start.getDate()+i);let s=iso(d),has=events.some(e=>e.date===s);out+=`<button class="day ${d.getMonth()===view.getMonth()?'':'dim'} ${s===today?'today':''} ${s===selected?'selected':''}" data-date="${s}">${d.getDate()}${has?'<i class="dot"></i>':''}</button>`}
+ $('calendarGrid').innerHTML=out;$('calendarGrid').querySelectorAll('[data-date]').forEach(b=>b.onclick=()=>{selected=b.dataset.date;$('eventDate').value=selected;renderCalendar()});
+ $('selectedTitle').textContent='Échéances';$('selectedDate').textContent=fmt(selected);
+ let list=events.filter(e=>e.date===selected);
+ $('selectedEvents').innerHTML=list.length?list.map(e=>`<div class="event"><div><strong>${esc(e.name)}</strong><small>${esc(e.type)}</small></div><button class="delete" data-del="${e.id}">Supprimer</button></div>`).join(''):'<div class="empty">Rien de prévu ce jour-là.</div>';
+ $('selectedEvents').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{events=events.filter(e=>e.id!==b.dataset.del);save('orbit-events-v5',events);renderAll()});
+}
+$('prev').onclick=()=>{view.setMonth(view.getMonth()-1);renderCalendar()};$('next').onclick=()=>{view.setMonth(view.getMonth()+1);renderCalendar()};
+$('eventDate').value=selected;$('addEvent').onclick=()=>{let name=$('eventName').value.trim(),date=$('eventDate').value;if(!name||!date){alert('Indique une matière et une date.');return}events.push({id:String(Date.now()),name,date,type:$('eventType').value});save('orbit-events-v5',events);selected=date;view=new Date(parse(date).getFullYear(),parse(date).getMonth(),1);$('eventName').value='';renderAll()};
+function renderAll(){renderCalendar();renderTasks()}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active')});
+let notifTimer=null;
+async function setupNotifications(){
+ if(!('Notification'in window)){ $('notifStatus').textContent='Notifications non prises en charge par ce navigateur.';return}
+ let permission=Notification.permission;
+ if(permission==='default')permission=await Notification.requestPermission();
+ if(permission!=='granted'){$('notifStatus').textContent='Autorisation refusée. Active les notifications dans les paramètres Android.';return}
+ let time=$('notifTime').value||'18:00';save('orbit-notif-time',time);
+ $('notifStatus').textContent='Autorisation accordée. Le rappel fonctionne lorsque Orbit est ouvert.';
+ scheduleOpenReminder();
+}
+function scheduleOpenReminder(){
+ if(notifTimer)clearInterval(notifTimer);
+ const check=()=>{let [h,m]=($('notifTime').value||read('orbit-notif-time','18:00')).split(':').map(Number),now=new Date(),key='orbit-notified-'+today;
+ if(now.getHours()===h&&now.getMinutes()===m&&!sessionStorage.getItem(key)){
+  let pending=buildTasks().length-checks.length;
+  if(pending>0){try{new Notification('Orbit · Ta routine',{body:`Il te reste ${pending} étape(s) à faire aujourd’hui.`})}catch(e){}}
+  sessionStorage.setItem(key,'1');
+ }};
+ check();notifTimer=setInterval(check,20000);
+}
+$('enableNotif').onclick=setupNotifications;
+$('notifTime').value=read('orbit-notif-time','18:00');
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+renderAll();
+</script></body></html>
